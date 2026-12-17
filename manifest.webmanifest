@@ -1,13 +1,13 @@
 {
-  "name": "משימות בקול",
+  "name": "המשימות שלי",
   "short_name": "משימות",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f4ef",
-  "theme_color": "#3b6cf6",
+  "background_color": "#ffeaf3",
+  "theme_color": "#ff5fa2",
   "icons": [
     {
       "src": "icon-192.png",
