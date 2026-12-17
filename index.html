@@ -304,6 +304,21 @@ $('bkRestore').onclick=()=>{
 /* ---------- boot ---------- */
 $('date').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
 load();render();morningCard();
+(function(){
+  const q=new URLSearchParams(location.search);
+  if(q.get('type')){box.focus()}
+  if(q.get('record')){
+    $('status').textContent='מתחילה להקליט…';
+    const tryStart=(n)=>{
+      if(speech){
+        speech.start().then(()=>setOn(true)).catch(()=>{$('status').textContent='לחצי על המיקרופון כדי להקליט'});
+      }else if(n<20){setTimeout(()=>tryStart(n+1),150)}
+      else{$('status').textContent='לחצי על המיקרופון כדי להקליט'}
+    };
+    tryStart(0);
+  }
+  if(q.get('record')||q.get('type'))history.replaceState(null,'',location.pathname);
+})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render()}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 window.__test={get tasks(){return tasks},set tasks(v){tasks=v},render,parseDue,heuristicSplit,addTasks};
