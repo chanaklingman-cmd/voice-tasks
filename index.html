@@ -257,7 +257,13 @@ function makeSpeech(cb){
         try{rec.start();res()}catch(e){rej(e)}
       });
     },
-    stop(){want=false;try{rec.stop()}catch(_){}return Promise.resolve()}
+    stop(){
+      want=false;
+      try{rec.stop()}catch(_){}
+      const r=rec;
+      setTimeout(()=>{if(rec!==r)return;r.onresult=null;r.onend=null;try{r.abort()}catch(_){}cb.idle(null)},1500);
+      return Promise.resolve();
+    }
   });
 }
 /*SPEECH_END*/
@@ -269,6 +275,8 @@ makeSpeech({
   partial:t=>{box.value=join(base,t)},
   final:t=>{base=join(base,t);box.value=base},
   idle:err=>{
+    const perm=(err==='not-allowed'||err==='service-not-allowed');
+    if(!listening&&!perm)return;
     const was=listening;setOn(false);
     if(err==='not-allowed'||err==='service-not-allowed'){$('status').textContent='אין הרשאה למיקרופון. אפשרי אותה בהגדרות האתר ב-Chrome, או הקלידי.';return}
     if(was&&box.value.trim())processBox();
@@ -279,7 +287,7 @@ makeSpeech({
 }).catch(()=>{});
 mic.onclick=()=>{
   if(!speech){box.focus();$('status').textContent='דברי דרך המיקרופון 🎤 שבמקלדת, ואז לחצי "פצל למשימות"';return}
-  if(listening){speech.stop();return}
+  if(listening){$('status').textContent='מסיימת להקליט…';speech.stop();return}
   base=box.value.trim();
   speech.start().then(()=>setOn(true)).catch(e=>{
     $('status').textContent=(e&&e.code==='not_granted')?'אין הרשאה למיקרופון. אפשר להקליד.':'לא הצלחתי להתחיל הקלטה ('+((e&&(e.code||e.name||e.message))||'שגיאה')+'). אפשר להשתמש במיקרופון של המקלדת';
