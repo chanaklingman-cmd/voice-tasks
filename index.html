@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>משימות בקול</title>
+<meta name="claude:search" content="Voice-first to-do list in Hebrew. Tap the big mic button, ramble freely, and the speech is split into separate tasks with checkboxes. Understands dates like tomorrow or next Sunday, flags urgent items, and rolls unfinished tasks over to the next day. Mobile-first, right-to-left, installable as a home-screen app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3b6cf6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2430;--mute:#7a7f8c;--acc:#3b6cf6;--ok:#2fa56b;--warn:#e8590c;--line:#e8e5dd}
+@media(prefers-color-scheme:dark){:root{--bg:#14161b;--card:#1e2128;--ink:#eceef3;--mute:#8d93a1;--line:#2a2e37}}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,"Segoe UI",Arial,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:12px}
+.morning{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--acc);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
+.morning span{flex:1}
+.morning button{border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer}
+.rec{display:flex;flex-direction:column;align-items:center;gap:10px;margin:10px 0 16px}
+#mic{width:110px;height:110px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:44px;box-shadow:0 8px 24px rgba(59,108,246,.35);cursor:pointer}
+#mic.on{background:#e03131;animation:p 1.2s infinite}
+@keyframes p{50%{box-shadow:0 0 0 18px rgba(224,49,49,.15)}}
+#status{color:var(--mute);font-size:14px;min-height:20px;text-align:center}
+textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:12px;font:inherit;resize:vertical}
+.row{display:flex;gap:8px;margin-top:8px}
+button.b{flex:1;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:600;background:var(--acc);color:#fff;cursor:pointer}
+button.b.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button.b:disabled{opacity:.5}
+h2{font-size:15px;color:var(--mute);margin:22px 0 8px;font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+li.done .t{text-decoration:line-through;color:var(--mute)}
+li.urgent{border-inline-start:4px solid var(--warn)}
+.chk{width:30px;height:30px;flex:none;border-radius:50%;border:2px solid var(--mute);background:none;color:#fff;font-size:18px;cursor:pointer;padding:0}
+li.done .chk{background:var(--ok);border-color:var(--ok)}
+.t{flex:1;word-break:break-word;min-width:0}
+.t input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--acc);border-radius:8px;padding:4px 8px}
+.tag{font-size:12px;color:var(--warn);white-space:nowrap}
+.tag.cal{color:var(--acc)}
+.x{border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;padding:4px 8px}
+.stale{width:100%;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.stale button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.empty{text-align:center;color:var(--mute);padding:24px 0}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;color:var(--mute);font-size:14px;text-align:center}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+details{margin-top:22px;color:var(--mute);font-size:14px}
+details textarea{margin-top:8px;min-height:70px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>משימות בקול</h1>
+  <div class="sub" id="date"></div>
+
+  <div class="morning" id="morning" hidden><span id="morningTxt"></span><button id="morningX" aria-label="סגור">✕</button></div>
+
+  <div class="rec">
+    <button id="mic" aria-label="הקלטה">🎤</button>
+    <div id="status">לחצי ודברי חופשי, מלא דברים</div>
+  </div>
+
+  <textarea id="box" placeholder="או כתבי כאן. אפשר הכול ברצף, אני אפצל למשימות"></textarea>
+  <div class="row">
+    <button class="b" id="split">פצל למשימות</button>
+    <button class="b sec" id="clear">נקה</button>
+  </div>
+
+  <h2 id="hOpen">לעשות</h2>
+  <ul id="open"></ul>
+  <h2 id="hDone">הושלם היום</h2>
+  <ul id="done"></ul>
+  <h2 id="hLater">מתוזמנות לימים הבאים</h2>
+  <ul id="later"></ul>
+  <div class="sum" id="sum"><div id="sumTxt"></div><div class="bar"><i id="barI"></i></div></div>
+
+  <details>
+    <summary>גיבוי ושחזור</summary>
+    <div class="row">
+      <button class="b sec" id="bkCopy">העתק גיבוי</button>
+      <button class="b sec" id="bkRestore">שחזר מהתיבה</button>
+    </div>
+    <textarea id="bkBox" placeholder="כאן יופיע הגיבוי. כדי לשחזר, הדביקי כאן גיבוי ולחצי שחזר"></textarea>
+  </details>
+</main>
+
+<script>
+(function(){
+const KEY='voice-tasks-v2',META='voice-tasks-meta-v2';
+let tasks=[],meta={};
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>fmt(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return fmt(d)};
+const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const dayName=s=>'יום '+DAYS[new Date(s+'T12:00:00').getDay()];
+const join=(a,b)=>(a&&b)?a+' '+b:(a||b);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function load(){
+  try{tasks=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){tasks=[]}
+  try{meta=JSON.parse(localStorage.getItem(META)||'{}')}catch(e){meta={}}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
+
+/* ---------- parsing ---------- */
+function parseDue(text){
+  const t0=today();let due=null,rest=text;
+  const rules=[
+    [/(?<![א-ת])מחרתיים(?![א-ת])/,()=>addDays(t0,2)],
+    [/(?<![א-ת])מחר(?![א-ת])/,()=>addDays(t0,1)],
+    [/(?<![א-ת])היום(?![א-ת])/,()=>t0],
+    [/(?<![א-ת])בשבת(?![א-ת])/,()=>nextDow(6)],
+    [/(?<![א-ת])ביום\s+(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?![א-ת])/,m=>nextDow(DAYS.indexOf(m[1]))]
+  ];
+  for(const [re,fn] of rules){
+    const m=rest.match(re);
+    if(m){due=fn(m);rest=rest.replace(re,' ').replace(/\s{2,}/g,' ').trim();break}
+  }
+  return {due,text:rest||text};
+}
+function nextDow(dow){
+  const cur=new Date().getDay();let diff=(dow-cur+7)%7;if(diff===0)diff=7;return addDays(today(),diff);
+}
+function heuristicSplit(s){
+  return s.replace(/\s+/g,' ').split(/[\n.,;!?]+|\s(?:ואז|וגם|ובנוסף|בנוסף|אחר כך)\s|\sו(?=ל\S|ביום\s|מחר|מחרתיים|בשבת)/)
+    .map(x=>x.trim()).filter(Boolean)
+    .map(x=>x.replace(/^(?:גם\s+|אני צריכה\s+|אני צריך\s+|צריכה\s+|צריך\s+|לא לשכוח\s+|תזכירי לי\s+|תזכיר לי\s+)+/,'').trim())
+    .filter(Boolean)
+    .map(x=>{const u=/^דחוף[:\s]/.test(x);return{text:u?x.replace(/^דחוף[:\s]+/,''):x,urgent:u}});
+}
+
+/*SPLIT_START*/
+async function splitText(text){return heuristicSplit(text)}
+/*SPLIT_END*/
+
+function addTasks(list){
+  const d=today();let n=0;
+  list.forEach(t=>{
+    const p=parseDue((t.text||'').trim());
+    if(!p.text)return;
+    tasks.push({id:uid(),text:p.text,urgent:!!t.urgent,created:d,due:p.due,done:false,doneOn:null});n++;
+  });
+  save();render();return n;
+}
+async function processBox(){
+  const text=$('box').value.trim();
+  if(!text)return;
+  $('split').disabled=true;$('status').textContent='מפצל למשימות…';
+  const list=await splitText(text);
+  const n=addTasks(list);
+  $('box').value='';base='';
+  $('split').disabled=false;
+  $('status').textContent=n?('נוספו '+n+' משימות ✓'):'לא זיהיתי משימות';
+}
+
+/* ---------- render ---------- */
+const sinceOf=t=>(t.due&&t.due<=today())?t.due:t.created;
+const STALE_DAYS=3;
+function render(){
+  const d=today();
+  const open=tasks.filter(t=>!t.done&&(!t.due||t.due<=d)).sort((a,b)=>(b.urgent-a.urgent)||(sinceOf(a)<sinceOf(b)?-1:1));
+  const done=tasks.filter(t=>t.done&&t.doneOn===d);
+  const later=tasks.filter(t=>!t.done&&t.due&&t.due>d).sort((a,b)=>a.due<b.due?-1:1);
+  const mk=(t,isLater)=>{
+    const li=document.createElement('li');
+    li.className=(t.done?'done ':'')+(t.urgent?'urgent':'');
+    const c=document.createElement('button');c.className='chk';c.textContent=t.done?'✓':'';c.setAttribute('aria-label','סמן כהושלם');
+    c.onclick=()=>{t.done=!t.done;t.doneOn=t.done?today():null;save();render()};
+    const s=document.createElement('span');s.className='t';s.textContent=t.text;
+    s.onclick=()=>editText(t,s);
+    li.append(c,s);
+    if(isLater){const g=document.createElement('span');g.className='tag cal';g.textContent='📅 '+dayName(t.due);li.append(g)}
+    const age=daysBetween(sinceOf(t),d);
+    if(!t.done&&!isLater&&age>0){const g=document.createElement('span');g.className='tag';g.textContent=age===1?'מאתמול':'לפני '+age+' ימים';li.append(g)}
+    const x=document.createElement('button');x.className='x';x.textContent='✕';x.setAttribute('aria-label','מחק');
+    x.onclick=()=>{tasks=tasks.filter(z=>z.id!==t.id);save();render()};
+    li.append(x);
+    if(!t.done&&!isLater&&age>=STALE_DAYS){
+      const st=document.createElement('div');st.className='stale';
+      const q=document.createElement('span');q.textContent='עדיין רלוונטי?';
+      const keep=document.createElement('button');keep.textContent='כן, להשאיר';
+      keep.onclick=()=>{t.created=today();if(t.due&&t.due<today())t.due=today();save();render()};
+      const del=document.createElement('button');del.textContent='למחוק';
+      del.onclick=()=>{tasks=tasks.filter(z=>z.id!==t.id);save();render()};
+      st.append(q,keep,del);li.append(st);
+    }
+    return li;
+  };
+  const fill=(el,arr,isLater)=>{el.textContent='';arr.forEach(t=>el.append(mk(t,isLater)))};
+  fill($('open'),open);fill($('done'),done);fill($('later'),later,true);
+  if(!open.length){const e=document.createElement('div');e.className='empty';e.textContent=done.length?'הכול הושלם 🎉':'אין משימות. הקליטי משהו!';$('open').append(e)}
+  $('hDone').hidden=!done.length;$('hLater').hidden=!later.length;
+  const total=open.length+done.length;
+  $('sum').hidden=!total;
+  $('sumTxt').textContent='הושלמו '+done.length+' מתוך '+total+' להיום';
+  $('barI').style.width=total?Math.round(done.length/total*100)+'%':'0';
+}
+function editText(t,span){
+  if(t.done)return;
+  const inp=document.createElement('input');inp.value=t.text;
+  span.textContent='';span.append(inp);inp.focus();
+  let fin=false;
+  const commit=()=>{if(fin)return;fin=true;const v=inp.value.trim();if(v)t.text=v;save();render()};
+  inp.onblur=commit;inp.onkeydown=e=>{if(e.key==='Enter')commit()};
+  span.onclick=null;
+}
+
+/* ---------- morning card ---------- */
+function morningCard(){
+  const d=today();
+  const carried=tasks.filter(t=>!t.done&&(!t.due||t.due<=d)&&sinceOf(t)<d).length;
+  const dueToday=tasks.filter(t=>!t.done&&t.due===d).length;
+  if(meta.seen!==d&&(carried||dueToday)){
+    const parts=[];
+    if(carried)parts.push(carried===1?'נשארה משימה אחת מימים קודמים':'נשארו '+carried+' משימות מימים קודמים');
+    if(dueToday)parts.push(dueToday===1?'משימה אחת מתוזמנת להיום':dueToday+' מתוזמנות להיום');
+    $('morningTxt').textContent='בוקר טוב! '+parts.join(', ')+'.';
+    $('morning').hidden=false;
+  }
+  meta.seen=d;save();
+}
+$('morningX').onclick=()=>{$('morning').hidden=true};
+
+/* ---------- speech ---------- */
+/*SPEECH_START*/
+function makeSpeech(cb){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return Promise.resolve(null);
+  let rec=null,want=false,lastErr=null;
+  return Promise.resolve({
+    start(){
+      return new Promise((res,rej)=>{
+        rec=new SR();rec.lang='he-IL';rec.continuous=true;rec.interimResults=true;
+        want=true;lastErr=null;
+        rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)cb.final(r[0].transcript.trim());else interim+=r[0].transcript}cb.partial(interim.trim())};
+        rec.onerror=e=>{lastErr=e.error;if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture')want=false};
+        rec.onend=()=>{if(want){try{rec.start();return}catch(_){}}cb.idle(lastErr)};
+        try{rec.start();res()}catch(e){rej(e)}
+      });
+    },
+    stop(){want=false;try{rec.stop()}catch(_){}return Promise.resolve()}
+  });
+}
+/*SPEECH_END*/
+
+let speech=null,listening=false,base='';
+const mic=$('mic'),box=$('box');
+function setOn(v){listening=v;mic.classList.toggle('on',v);mic.textContent=v?'⏹':'🎤';if(v)$('status').textContent='מקשיבה… לחצי שוב כשסיימת'}
+makeSpeech({
+  partial:t=>{box.value=join(base,t)},
+  final:t=>{base=join(base,t);box.value=base},
+  idle:err=>{
+    const was=listening;setOn(false);
+    if(err==='not-allowed'||err==='service-not-allowed'){$('status').textContent='אין הרשאה למיקרופון. אפשרי אותה בהגדרות האתר ב-Chrome, או הקלידי.';return}
+    if(was&&box.value.trim())processBox();
+  }
+}).then(s=>{
+  speech=s;
+  if(!s)$('status').textContent='הקלטה לא נתמכת כאן. השתמשי במיקרופון 🎤 שבמקלדת, ואז "פצל למשימות"';
+}).catch(()=>{});
+mic.onclick=()=>{
+  if(!speech){box.focus();$('status').textContent='דברי דרך המיקרופון 🎤 שבמקלדת, ואז לחצי "פצל למשימות"';return}
+  if(listening){speech.stop();return}
+  base=box.value.trim();
+  speech.start().then(()=>setOn(true)).catch(e=>{
+    $('status').textContent=(e&&e.code==='not_granted')?'אין הרשאה למיקרופון. אפשר להקליד.':'לא הצלחתי להתחיל הקלטה ('+((e&&(e.code||e.name||e.message))||'שגיאה')+'). אפשר להשתמש במיקרופון של המקלדת';
+    box.focus();
+  });
+};
+$('split').onclick=processBox;
+$('clear').onclick=()=>{box.value='';base=''};
+
+/* ---------- backup ---------- */
+$('bkCopy').onclick=async()=>{
+  const j=JSON.stringify({tasks,meta});$('bkBox').value=j;
+  try{await navigator.clipboard.writeText(j);$('status').textContent='הגיבוי הועתק ✓'}catch(e){$('bkBox').select();$('status').textContent='סמני והעתיקי את הגיבוי מהתיבה'}
+};
+$('bkRestore').onclick=()=>{
+  try{
+    const o=JSON.parse($('bkBox').value);
+    if(!o||!Array.isArray(o.tasks))throw 0;
+    tasks=o.tasks;meta=o.meta||{};save();render();$('status').textContent='שוחזר ✓';
+  }catch(e){$('status').textContent='הגיבוי לא תקין'}
+};
+
+/* ---------- boot ---------- */
+$('date').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+load();render();morningCard();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render()}});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+window.__test={get tasks(){return tasks},set tasks(v){tasks=v},render,parseDue,heuristicSplit,addTasks};
+})();
+</script>
+</body>
+</html>
