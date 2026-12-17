@@ -135,7 +135,21 @@ function splitInfinitives(chunk){
   w.forEach(x=>{if(cur.length&&isInf(cur[0])&&isInf(x)){out.push(cur.join(' '));cur=[]}cur.push(x)});
   if(cur.length)out.push(cur.join(' '));return out;
 }
+function mergeLoneVerbs(list){
+  const out=[];
+  for(let i=0;i<list.length;i++){
+    const t=list[i];
+    const lone=t.text.split(' ').length===1;
+    const nxt=list[i+1];
+    if(lone&&nxt&&!isInf(nxt.text.split(' ')[0])){list[i+1]={text:t.text+' '+nxt.text,urgent:t.urgent||nxt.urgent};continue}
+    out.push(t);
+  }
+  return out;
+}
 function heuristicSplit(s){
+  return mergeLoneVerbs(heuristicSplit0(s));
+}
+function heuristicSplit0(s){
   return s.replace(/\s+/g,' ').split(/[\n.,;!?]+|\s(?:ואז|וגם|ובנוסף|בנוסף|אחר כך)\s|\sו(?=ל\S|ביום\s|מחר|מחרתיים|בשבת)/)
     .map(x=>x.trim()).filter(Boolean)
     .map(x=>x.replace(/^(?:גם\s+|אני צריכה\s+|אני צריך\s+|צריכה\s+|צריך\s+|לא לשכוח\s+|תזכירי לי\s+|תזכיר לי\s+)+/,'').trim())
