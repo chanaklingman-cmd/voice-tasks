@@ -84,8 +84,7 @@ li.dragging{position:relative;z-index:6;box-shadow:0 14px 30px rgba(255,79,147,.
     <button class="b sec" id="clear">נקה</button>
   </div>
 
-  <h2 id="hOpen">לעשות</h2>
-  <ul id="open"></ul>
+  <div id="groups"></div>
   <h2 id="hDone">הושלם היום</h2>
   <ul id="done"></ul>
   <h2 id="hLater">מתוזמנות לימים הבאים</h2>
@@ -205,6 +204,23 @@ async function processBox(){
 
 /* ---------- render ---------- */
 const sinceOf=t=>(t.due&&t.due<=today())?t.due:t.created;
+const CATS=[
+  {id:'todo',title:'✨ לעשות'},
+  {id:'shop',title:'🛒 לקנות'},
+  {id:'phone',title:'📞 שיחות והודעות'},
+  {id:'home',title:'🏠 בבית'}
+];
+const VERBS={
+  shop:'לקנות לרכוש להזמין',
+  phone:'להתקשר לצלצל לשלוח לענות לדבר להודיע להשיב להתקשר',
+  home:'לנקות לכבס לבשל להכין לשטוף לסדר לגהץ לקפל לאפות לטאטא לשאוב לנגב לטגן לייבש'
+};
+function catOf(t){
+  const w=(t.text||'').trim().split(' ')[0];
+  for(const k of ['shop','phone','home'])if(VERBS[k].split(' ').includes(w))return k;
+  if(/סופר|קניות/.test(t.text))return 'shop';
+  return 'todo';
+}
 const STALE_DAYS=3;
 let popId=null;
 function burst(x,y){for(let i=0;i<7;i++){const h=document.createElement('span');h.className='heart';h.textContent=['💖','💗','✨','🌸','💕'][i%5];h.style.left=(x-10)+'px';h.style.top=(y-10)+'px';h.style.setProperty('--dx',(Math.random()*120-60)+'px');h.style.animationDelay=(i*40)+'ms';document.body.append(h);setTimeout(()=>h.remove(),1300)}}
@@ -302,8 +318,17 @@ function render(){
     return li;
   };
   const fill=(el,arr,isLater)=>{el.textContent='';arr.forEach(t=>el.append(mk(t,isLater)))};
-  fill($('open'),open);fill($('done'),done);fill($('later'),later,true);
-  if(!open.length){const e=document.createElement('div');e.className='empty';e.textContent=done.length?'הכול הושלם 🎉':'אין משימות. הקליטי משהו!';$('open').append(e)}
+  const G=$('groups');G.textContent='';
+  CATS.forEach(c=>{
+    const items=open.filter(t=>catOf(t)===c.id);
+    if(!items.length)return;
+    const h=document.createElement('h2');h.textContent=c.title;
+    const u=document.createElement('ul');
+    items.forEach(t=>u.append(mk(t)));
+    G.append(h,u);
+  });
+  if(!open.length){const e=document.createElement('div');e.className='empty';e.textContent=done.length?'הכול הושלם! את מלכה 👑💖':'אין משימות עדיין 🌸 לחצי על המיקרופון';G.append(e)}
+  fill($('done'),done);fill($('later'),later,true);
   $('hDone').hidden=!done.length;$('hLater').hidden=!later.length;
   const total=open.length+done.length;
   $('sum').hidden=!total;
