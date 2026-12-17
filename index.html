@@ -61,6 +61,7 @@ li.pop .chk{animation:pop .45s}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9ccb,#ff4f93);width:0;transition:width .4s;border-radius:8px}
 details{margin-top:24px;color:var(--mute);font-size:14px;text-align:center}
 details textarea{margin-top:8px;min-height:70px;font-size:13px}
+li.dragging{position:relative;z-index:6;box-shadow:0 14px 30px rgba(255,79,147,.45);transition:none;opacity:.97}
 .heart{position:fixed;pointer-events:none;font-size:22px;animation:up 1s ease-out forwards;z-index:9}
 @keyframes up{to{transform:translate(var(--dx),-120px) scale(1.4);opacity:0}}
 </style>
@@ -118,6 +119,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function load(){
   try{tasks=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){tasks=[]}
   try{meta=JSON.parse(localStorage.getItem(META)||'{}')}catch(e){meta={}}
+  let hi=Math.max(0,...tasks.map(z=>z.pos||0));
+  tasks.filter(z=>typeof z.pos!=='number').sort((a,b)=>(b.urgent-a.urgent)||(a.created<b.created?-1:1)).forEach(z=>{z.pos=++hi});
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
 
@@ -175,11 +178,13 @@ async function splitText(text){return heuristicSplit(text)}
 
 function addTasks(list){
   const d=today();let n=0;
+  const ps=tasks.map(z=>z.pos||0);let hi=Math.max(0,...ps),lo=Math.min(0,...ps);
+  const nUrg=list.filter(t=>t.urgent&&(t.text||'').trim()).length;lo-=nUrg+1;
   list.forEach(t=>{
     const p=parseDue((t.text||'').trim());
     if(!p.text)return;
     if(tasks.some(z=>!z.done&&z.text===p.text&&z.created===d))return;
-    tasks.push({id:uid(),text:p.text,urgent:!!t.urgent,created:d,due:p.due,done:false,doneOn:null});n++;
+    tasks.push({id:uid(),text:p.text,urgent:!!t.urgent,created:d,due:p.due,done:false,doneOn:null,pos:t.urgent?++lo:++hi});n++;
   });
   save();render();return n;
 }
@@ -203,9 +208,70 @@ const sinceOf=t=>(t.due&&t.due<=today())?t.due:t.created;
 const STALE_DAYS=3;
 let popId=null;
 function burst(x,y){for(let i=0;i<7;i++){const h=document.createElement('span');h.className='heart';h.textContent=['💖','💗','✨','🌸','💕'][i%5];h.style.left=(x-10)+'px';h.style.top=(y-10)+'px';h.style.setProperty('--dx',(Math.random()*120-60)+'px');h.style.animationDelay=(i*40)+'ms';document.body.append(h);setTimeout(()=>h.remove(),1300)}}
+let noClickUntil=0;
+function enableDrag(li){
+  li.style.userSelect='none';li.style.webkitUserSelect='none';
+  li.addEventListener('contextmenu',e=>e.preventDefault());
+  li.addEventListener('pointerdown',e=>{
+    if(e.button>0||e.target.closest('button,input'))return;
+    const ul=li.parentElement,pid=e.pointerId;
+    const sx=e.clientX,sy0=e.clientY;let y=e.clientY,timer=0,dragging=false,raf=0;
+    const clearAll=()=>{clearTimeout(timer);window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp);window.removeEventListener('pointercancel',onUp);document.removeEventListener('touchmove',stopScroll)};
+    const stopScroll=ev=>{if(dragging&&ev.cancelable)ev.preventDefault()};
+    const items=[...ul.children].filter(c=>c.dataset&&c.dataset.id);
+    let i0=items.indexOf(li),newIdx=i0,h=0,origTop=0,grab=0,mids=[];
+    const start=()=>{
+      dragging=true;
+      try{li.setPointerCapture(pid)}catch(_){}
+      if(navigator.vibrate)navigator.vibrate(15);
+      const sc=window.scrollY;
+      const r=li.getBoundingClientRect();origTop=r.top+sc;grab=sy0-r.top;h=r.height+10;
+      mids=items.map(c=>{const q=c.getBoundingClientRect();return q.top+sc+q.height/2});
+      li.classList.add('dragging');
+      items.forEach(c=>{if(c!==li)c.style.transition='transform .15s'});
+      document.addEventListener('touchmove',stopScroll,{passive:false});
+      loop();
+    };
+    const loop=()=>{
+      if(!dragging)return;
+      if(y<90)window.scrollBy(0,-12);else if(y>innerHeight-90)window.scrollBy(0,12);
+      const dy=y-grab-(origTop-window.scrollY);
+      li.style.transform='translateY('+dy+'px)';
+      const center=origTop+dy+(h-10)/2;
+      let n=0;mids.forEach((m,j)=>{if(j!==i0&&m<center)n++});
+      newIdx=n;
+      items.forEach((c,j)=>{
+        if(c===li)return;
+        let sh=0;
+        if(newIdx>i0&&j>i0&&j<=newIdx)sh=-h;
+        else if(newIdx<i0&&j>=newIdx&&j<i0)sh=h;
+        c.style.transform=sh?'translateY('+sh+'px)':'';
+      });
+      raf=requestAnimationFrame(loop);
+    };
+    function onMove(ev){
+      y=ev.clientY;
+      if(!dragging&&Math.hypot(ev.clientX-sx,ev.clientY-sy0)>10){clearAll()}
+    }
+    function onUp(){
+      const was=dragging;dragging=false;cancelAnimationFrame(raf);clearAll();
+      if(!was)return;
+      noClickUntil=Date.now()+400;
+      const order=items.filter(c=>c!==li);order.splice(newIdx,0,li);
+      items.forEach(c=>{c.style.transform='';c.style.transition=''});
+      li.classList.remove('dragging');
+      order.forEach((c,k)=>{const t=tasks.find(z=>z.id===c.dataset.id);if(t)t.pos=k+1});
+      save();render();
+    }
+    window.addEventListener('pointermove',onMove);
+    window.addEventListener('pointerup',onUp);
+    window.addEventListener('pointercancel',onUp);
+    timer=setTimeout(start,380);
+  });
+}
 function render(){
   const d=today();
-  const open=tasks.filter(t=>!t.done&&(!t.due||t.due<=d)).sort((a,b)=>(b.urgent-a.urgent)||(sinceOf(a)<sinceOf(b)?-1:1));
+  const open=tasks.filter(t=>!t.done&&(!t.due||t.due<=d)).sort((a,b)=>((a.pos||0)-(b.pos||0)));
   const done=tasks.filter(t=>t.done&&t.doneOn===d);
   const later=tasks.filter(t=>!t.done&&t.due&&t.due>d).sort((a,b)=>a.due<b.due?-1:1);
   const mk=(t,isLater)=>{
@@ -214,7 +280,7 @@ function render(){
     const c=document.createElement('button');c.className='chk';c.textContent=t.done?'💗':'';c.setAttribute('aria-label','סמן כהושלם');
     c.onclick=e=>{t.done=!t.done;t.doneOn=t.done?today():null;if(t.done){popId=t.id;burst(e.clientX,e.clientY)}save();render();popId=null};
     const s=document.createElement('span');s.className='t';s.textContent=t.text;
-    s.onclick=()=>editText(t,s);
+    s.onclick=()=>{if(Date.now()<noClickUntil)return;editText(t,s)};
     li.append(c,s);
     if(isLater){const g=document.createElement('span');g.className='tag cal';g.textContent='📅 '+dayName(t.due);li.append(g)}
     const age=daysBetween(sinceOf(t),d);
@@ -222,6 +288,8 @@ function render(){
     const x=document.createElement('button');x.className='x';x.textContent='✕';x.setAttribute('aria-label','מחק');
     x.onclick=()=>{tasks=tasks.filter(z=>z.id!==t.id);save();render()};
     li.append(x);
+    li.dataset.id=t.id;
+    if(!t.done&&!isLater)enableDrag(li);
     if(!t.done&&!isLater&&age>=STALE_DAYS){
       const st=document.createElement('div');st.className='stale';
       const q=document.createElement('span');q.textContent='עדיין רלוונטי?';
