@@ -128,12 +128,19 @@ function parseDue(text){
 function nextDow(dow){
   const cur=new Date().getDay();let diff=(dow-cur+7)%7;if(diff===0)diff=7;return addDays(today(),diff);
 }
+const INF=new Set('לקחת לשלם לקבוע לשלוח לסדר לבדוק לבקש לברר לחתום למלא לתקן לפתוח לסגור לשטוף לגהץ לקפל לצלם לענות לחפש לשאול לעדכן ללכת לראות לדבר לטפל לאסוף לכתוב לזכור לאכול לשתות לישון לנסוע לחזור לצאת לרוץ לרכוש לשמור לספר ללמוד לקרוא לצלצל לחשוב לבשל לאפות לכבס לנקות לקנות לעשות לארגן לתכנן לשים לתת לקחת לגמור לסיים להתחיל לפנות לנסות לחדש לבטל לראיין לגשת'.split(' '));
+const isInf=w=>INF.has(w)||/^לה[א-ת]{3,}$/.test(w)||/^ל[א-ת]{3,}ות$/.test(w);
+function splitInfinitives(chunk){
+  const w=chunk.split(' ').filter(Boolean),out=[];let cur=[];
+  w.forEach(x=>{if(cur.length&&isInf(cur[0])&&isInf(x)){out.push(cur.join(' '));cur=[]}cur.push(x)});
+  if(cur.length)out.push(cur.join(' '));return out;
+}
 function heuristicSplit(s){
   return s.replace(/\s+/g,' ').split(/[\n.,;!?]+|\s(?:ואז|וגם|ובנוסף|בנוסף|אחר כך)\s|\sו(?=ל\S|ביום\s|מחר|מחרתיים|בשבת)/)
     .map(x=>x.trim()).filter(Boolean)
     .map(x=>x.replace(/^(?:גם\s+|אני צריכה\s+|אני צריך\s+|צריכה\s+|צריך\s+|לא לשכוח\s+|תזכירי לי\s+|תזכיר לי\s+)+/,'').trim())
     .filter(Boolean)
-    .map(x=>{const u=/^דחוף[:\s]/.test(x);return{text:u?x.replace(/^דחוף[:\s]+/,''):x,urgent:u}});
+    .flatMap(x=>{const u=/^דחוף[:\s]/.test(x);const t=u?x.replace(/^דחוף[:\s]+/,''):x;return splitInfinitives(t).map((y,i)=>({text:y,urgent:u&&i===0}))});
 }
 
 /*SPLIT_START*/
@@ -145,17 +152,21 @@ function addTasks(list){
   list.forEach(t=>{
     const p=parseDue((t.text||'').trim());
     if(!p.text)return;
+    if(tasks.some(z=>!z.done&&z.text===p.text&&z.created===d))return;
     tasks.push({id:uid(),text:p.text,urgent:!!t.urgent,created:d,due:p.due,done:false,doneOn:null});n++;
   });
   save();render();return n;
 }
+let busy=false;
 async function processBox(){
+  if(busy)return;
   const text=$('box').value.trim();
   if(!text)return;
+  busy=true;$('box').value='';base='';
   $('split').disabled=true;$('status').textContent='מפצל למשימות…';
   const list=await splitText(text);
   const n=addTasks(list);
-  $('box').value='';base='';
+  busy=false;
   $('split').disabled=false;
   $('status').textContent=n?('נוספו '+n+' משימות ✓'):'לא זיהיתי משימות';
 }
